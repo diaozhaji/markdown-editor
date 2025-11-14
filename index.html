@@ -1,24 +1,357 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Markdown Editor</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background-color: #f5f5f5;
-    }
-  </style>
-</head>
-<body>
-  <div id="app"></div>
-  <script type="module" src="/src/main.js"></script>
-</body>
-</html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Markdown 编辑器</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
+        height: 100vh;
+        overflow: hidden;
+        background-color: #f8f9fa;
+      }
+
+      #app {
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .header {
+        padding: 16px 20px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+      }
+
+      .header h1 {
+        text-align: center;
+        font-weight: 600;
+        font-size: 1.5rem;
+        letter-spacing: 0.5px;
+      }
+
+      .editor-container {
+        flex: 1;
+        display: flex;
+        gap: 16px;
+        padding: 16px;
+        overflow: hidden;
+      }
+
+      .editor-panel, .preview-panel {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        overflow: hidden;
+      }
+
+      .panel-header {
+        padding: 12px 16px;
+        background: #f8f9fa;
+        border-bottom: 1px solid #e9ecef;
+        font-weight: 600;
+        color: #495057;
+        font-size: 0.9rem;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+      }
+
+      .markdown-editor {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .editor-textarea {
+        width: 100%;
+        height: 100%;
+        min-height: 400px;
+        padding: 16px;
+        border: none;
+        resize: none;
+        font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        font-size: 14px;
+        line-height: 1.5; /* 编辑器行高同步调小 */
+        background: #fafafa;
+        color: #333;
+        outline: none;
+      }
+
+      .editor-textarea:focus {
+        background: white;
+      }
+
+      .markdown-preview {
+        height: 100%;
+        overflow-y: auto;
+        padding: 30px; /* 减少左右内边距 */
+        background: white;
+      }
+
+      /* 核心调整：所有行距缩小 */
+      .preview-content {
+        min-height: 100%;
+        line-height: 1.5; /* 基础行高从1.8→1.5 */
+        padding-left: 3%; /* 减少左边距 */
+      }
+
+      /* 标题行高微调（继承基础行高，仅调整边距） */
+      .preview-content h1, .preview-content h2, .preview-content h3 {
+        margin: 1.4em 0 0.6em 0; /* 上下边距缩小 */
+        color: #2c3e50;
+        font-weight: 600;
+      }
+
+      .preview-content h1 {
+        font-size: 1.6em; /* 标题字号略缩小 */
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.2em;
+      }
+
+      .preview-content h2 {
+        font-size: 1.3em;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 0.2em;
+      }
+
+      .preview-content h3 {
+        font-size: 1.1em;
+      }
+
+      /* 段落行高与基础一致 */
+      .preview-content p {
+        margin: 1.2em 0; /* 段落边距缩小 */
+        line-height: 1.5; /* 明确行高 */
+      }
+
+      /* 列表行高缩小 */
+      .preview-content ul, .preview-content ol {
+        margin: 1.2em 0; /* 列表整体边距缩小 */
+        padding-left: 1.8em; /* 列表缩进减少 */
+      }
+
+      .preview-content li {
+        margin: 0.5em 0; /* 列表项边距缩小 */
+        line-height: 1.5; /* 明确行高 */
+      }
+
+      /* 引用块更紧凑 */
+      .preview-content blockquote {
+        margin: 1.0em 0; /* 引用边距缩小 */
+        padding: 0.6em 1.0em; /* 内边距缩小 */
+        border-left: 3px solid #ddd; /* 左边框变细 */
+        background: #f8f9fa;
+        color: #666;
+        border-radius: 4px;
+      }
+
+      /* 行内代码更紧凑 */
+      .preview-content code {
+        background: #f1f2f3;
+        padding: 8px 12px; /* 内边距缩小 */
+        border-radius: 3px; /* 圆角缩小 */
+        font-family: 'SFMono-Regular', Consolas, monospace;
+        font-size: 0.95em; /* 字号略缩小 */
+      }
+
+      /* 代码块行高微调 */
+      .preview-content pre {
+        background: #2d3748;
+        color: #e2e8f0;
+        padding: 14px; /* 内边距缩小 */
+        border-radius: 5px; /* 圆角缩小 */
+        overflow-x: auto;
+        margin: 1.0em 0; /* 边距缩小 */
+        line-height: 1.5; /* 行高与基础一致 */
+      }
+
+      .preview-content pre code {
+        background: none;
+        padding: 0;
+        color: inherit;
+      }
+
+      /* 表格更紧凑 */
+      .preview-content table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1.0em 0; /* 边距缩小 */
+        background: white;
+      }
+
+      .preview-content th, .preview-content td {
+        border: 1px solid #dee2e6;
+        padding: 8px 10px; /* 单元格内边距缩小 */
+        text-align: left;
+      }
+
+      .preview-content th {
+        background: #f8f9fa;
+        font-weight: 600;
+      }
+
+      /* 链接和分割线 */
+      .preview-content a {
+        color: #667eea;
+        text-decoration: none;
+      }
+
+      .preview-content a:hover {
+        text-decoration: underline;
+      }
+
+      .preview-content hr {
+        margin: 1.8em 0; /* 分割线边距缩小 */
+        border: none;
+        border-top: 1px solid #eee;
+      }
+
+      .preview-content img {
+        max-width: 100%;
+        height: auto;
+        border-radius: 4px;
+        margin: 0.8em 0; /* 图片边距缩小 */
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <header class="header">
+        <h1>📝 Markdown 编辑器</h1>
+      </header>
+      
+      <div class="editor-container">
+        <div class="editor-panel">
+          <div class="panel-header">编辑器</div>
+          <div class="markdown-editor">
+            <textarea
+              id="markdownEditor"
+              class="editor-textarea"
+              placeholder="在这里输入 Markdown 内容..."
+            ></textarea>
+          </div>
+        </div>
+        
+        <div class="preview-panel">
+          <div class="panel-header">预览</div>
+          <div id="markdownPreview" class="markdown-preview"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.1/dist/markdown-it.min.js"></script>
+    <script>
+      const md = window.markdownit({
+        html: true,
+        linkify: true,
+        typographer: true,
+        breaks: true
+      });
+
+      const editor = document.getElementById('markdownEditor');
+      const preview = document.getElementById('markdownPreview');
+
+      const initialContent = `# 欢迎使用 Markdown 编辑器！
+
+## 功能特性
+
+- ✨ 实时预览
+- 🎨 美观的界面设计
+- 📱 响应式布局
+- ⚡ 快速渲染
+
+## 语法示例
+
+### 文本格式
+
+**粗体文本** 和 *斜体文本*
+
+~~删除线文本~~
+
+### 列表
+
+#### 无序列表
+- 项目一
+- 项目二
+  - 子项目 A
+  - 子项目 B
+
+#### 有序列表
+1. 第一步
+2. 第二步
+3. 第三步
+
+### 引用
+
+> 这是一段引用文字。
+> 可以有多行。
+
+### 代码
+
+行内代码：\`console.log('Hello, World!")\`
+
+代码块：
+\`\`\`javascript
+function greet(name) {
+  console.log(\`Hello, \${name}!\`);
+}
+
+greet('World');
+\`\`\`
+
+### 链接和图片
+
+[访问 GitHub](https://github.com)
+
+### 表格
+
+| 姓名 | 年龄 | 职业 |
+|------|------|------|
+| 张三 | 25   | 工程师 |
+| 李四 | 30   | 设计师 |
+
+---
+
+开始编辑左侧区域，右侧会实时显示渲染效果！`;
+
+      editor.value = initialContent;
+      preview.innerHTML = `<div class="preview-content">${md.render(initialContent)}</div>`;
+
+      editor.addEventListener('input', () => {
+        preview.innerHTML = `<div class="preview-content">${md.render(editor.value)}</div>`;
+      });
+
+      let isSyncing = false;
+
+      function syncScroll(source, target) {
+        if (isSyncing) return;
+        isSyncing = true;
+
+        const scrollPercentage = source.scrollTop / (source.scrollHeight - source.clientHeight);
+        const maxScroll = target.scrollHeight - target.clientHeight;
+        target.scrollTop = scrollPercentage * maxScroll;
+
+        setTimeout(() => isSyncing = false, 10);
+      }
+
+      editor.addEventListener('scroll', () => {
+        syncScroll(editor, preview);
+      });
+
+      preview.addEventListener('scroll', () => {
+        syncScroll(preview, editor);
+      });
+    </script>
+  </body>
+  </html>
